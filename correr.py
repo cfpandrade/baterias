@@ -55,6 +55,8 @@ def main() -> int:
         print(f"{rel:32} {n:6} comprobaciones  {'bien' if not bad else f'{len(bad)} MAL'}")
         for b in bad[:20]:
             print(f"    {b}")
+            if os.environ.get("GITHUB_ACTIONS"):          # also as an annotation: it can be read with the API, without the log
+                print(f"::error title={rel}::{b[:300]}")
         failed += bool(bad)
     print(f"{os.path.basename(REPO)}: {total} comprobaciones; {'TODO BIEN' if not failed else f'{failed} pruebas con fallos'}")
     return 1 if failed else 0
