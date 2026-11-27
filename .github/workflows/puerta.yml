@@ -13,6 +13,7 @@ permissions:
   contents: write
   statuses: read
   actions: read
+  checks: read
 
 jobs:
   main:
