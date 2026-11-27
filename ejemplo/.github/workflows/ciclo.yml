@@ -1,0 +1,23 @@
+name: ciclo
+
+# What each repo adds (copy it as it is): on a push to dev the central battery runs; with it and the security review green, dev goes to main.
+on:
+  push:
+    branches: [dev]
+  status:
+
+permissions:
+  contents: write
+  statuses: read
+  actions: read
+
+jobs:
+  bateria:
+    if: github.event_name == 'push'
+    uses: cfpandrade/baterias/.github/workflows/bateria.yml@main
+  puerta:
+    if: always() && (github.event_name == 'push' && needs.bateria.result == 'success' || github.event_name == 'status' && github.event.context == 'seguridad/revision' && github.event.state == 'success')
+    needs: [bateria]
+    uses: cfpandrade/baterias/.github/workflows/puerta.yml@main
+    with:
+      sha: ${{ github.event.after || github.event.sha }}
