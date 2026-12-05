@@ -1,3 +1,8 @@
 pytest==9.2.0
 pyflakes==4.1.0
 PyYAML==6.0.3
+ruff==0.17.5
+pip-audit==2.10.1
+mypy==2.4.1
+yamllint==1.38.0
+coverage==7.18.0

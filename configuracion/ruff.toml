@@ -1,0 +1,5 @@
+# The battery's ruff rules, the same for every repo: what breaks or is almost always a bug, not style (no line length, no import order).
+[lint]
+select = ["E4", "E7", "E9", "F", "B"]
+# B008: a call in a default argument is a common idiom; B905: zip() without strict= is not a bug
+ignore = ["B008", "B905"]

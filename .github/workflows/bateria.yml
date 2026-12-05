@@ -1,12 +1,18 @@
 name: bateria
 
-# The battery, for any of my repos: it checks out the caller's code and this repo, and runs every test (correr.py --ci).
+# The battery, for any of my repos: it checks out the caller's code and this repo, and runs every test (correr.py --ci): syntax, indentation,
+# pyflakes, ruff and mypy, shellcheck, YAML/JSON/JavaScript and yamllint, secrets (own rules and gitleaks) and AI trace, pip-audit on the
+# declared Python dependencies, Semgrep with this repo's fixed rules, Trivy (fs, high and critical) and the repo's own pytest with coverage. Besides: CodeQL when the caller is public, and hassfest + HACS when it has custom_components/*/manifest.json.
+# Every job here is a check «bateria / …» of the commit, and the gate (puerta.yml) needs all of them green or skipped.
 on:
   workflow_call:
     inputs:
       python:
         type: string
         default: "3.13"
+      bateria_ref:
+        type: string
+        default: main            # which version of this repo's tests to run (dev, to try a change of the battery before it reaches main)
 
 jobs:
   bateria:
@@ -19,6 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: cfpandrade/baterias
+          ref: ${{ inputs.bateria_ref }}
           path: .bateria
       - uses: actions/setup-python@v5
         with:
@@ -26,7 +33,74 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - uses: aquasecurity/setup-trivy@v0.3.1
+        with:
+          version: v0.76.2
       - run: pip install -r .bateria/requirements.txt
+      - name: semgrep, in its own environment
+        # semgrep pins dependencies with known vulnerabilities (mcp 1.29.0, wcmatch 8): kept out of requirements.txt, so the battery's own
+        # dependency check stays about what it ships, and out of the environment where the repo's code runs
+        run: pipx install semgrep==1.188.0
+      - name: gitleaks
+        run: |
+          v=8.30.1
+          curl -sSfLO "https://github.com/gitleaks/gitleaks/releases/download/v$v/gitleaks_${v}_linux_x64.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks_${v}_linux_x64.tar.gz" | sha256sum -c -
+          tar xzf "gitleaks_${v}_linux_x64.tar.gz" gitleaks && sudo install gitleaks /usr/local/bin/ && rm -f gitleaks "gitleaks_${v}_linux_x64.tar.gz"
       - run: if [ -f requirements-dev.txt ]; then pip install -r requirements-dev.txt; fi
       - run: if [ -f requirements-types.txt ]; then pip install -r requirements-types.txt; fi      # (for a repo whose own tests check the types)
+      - run: shellcheck --version | head -2      # it comes with the runner; if it is ever missing, the shellcheck test fails (--ci)
       - run: python .bateria/correr.py --ci --repo .
+
+  codeql:
+    # only for a public caller: code scanning is not available on private repos without GitHub Advanced Security
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: languages it has
+        id: langs
+        run: |
+          l=""
+          git ls-files '*.py' | grep -q . && l="python"
+          git ls-files '*.js' '*.ts' '*.mjs' '*.html' | grep -q . && l="${l:+$l,}javascript-typescript"
+          git ls-files '*.java' '*.kt' | grep -q . && l="${l:+$l,}java-kotlin"      # Android: build-mode none reads the Java without building it
+          echo "list=$l" >> "$GITHUB_OUTPUT"
+          echo "lenguajes: ${l:-ninguno}"
+      - if: steps.langs.outputs.list != ''
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ steps.langs.outputs.list }}
+          build-mode: none
+      - if: steps.langs.outputs.list != ''
+        uses: github/codeql-action/analyze@v4
+        with:
+          upload: never              # nothing is sent to Code Scanning (the caller grants no security-events): the result is read here
+          output: ../codeql
+      - name: any finding fails
+        if: steps.langs.outputs.list != ''
+        run: |
+          n=0
+          for f in ../codeql/*.sarif; do
+            jq -r '.runs[].results[]? | "::error file=\(.locations[0].physicalLocation.artifactLocation.uri),line=\(.locations[0].physicalLocation.region.startLine)::\(.ruleId): \(.message.text)"' "$f"
+            n=$((n + $(jq '[.runs[].results[]?] | length' "$f")))
+          done
+          echo "CodeQL: $n hallazgos"
+          [ "$n" -eq 0 ]
+
+  homeassistant:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: is it a Home Assistant integration?
+        id: ha
+        run: |
+          if ls custom_components/*/manifest.json >/dev/null 2>&1; then echo "si=1" >> "$GITHUB_OUTPUT"; echo "integración: sí"; else echo "integración: no (se salta)"; fi
+      - if: steps.ha.outputs.si == '1'
+        uses: home-assistant/actions/hassfest@2026.11.0
+      - if: steps.ha.outputs.si == '1'
+        uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa      # main of 2026-06-08 (the last tag, 22.5.0, is from 2022)
+        with:
+          category: integration

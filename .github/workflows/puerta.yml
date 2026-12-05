@@ -1,17 +1,21 @@
 name: puerta
 
 # From dev to main, for any of my repos: a commit of dev goes to main as it is (fast-forward only), with a tag and a release,
-# when its battery passed AND the security review said yes (the commit status «seguridad/revision», posted from home). Called from the repo's ciclo.yml.
+# when EVERY check of its battery passed (each job of bateria.yml is a check «bateria / …»; skipped ones, like CodeQL in a private repo, count
+# as passed). The battery alone decides. Called from the repo's ciclo.yml.
+# When it does not promote, the job fails and says why: a green gate always means the commit is on main.
 on:
   workflow_call:
     inputs:
       sha:
         type: string
         required: true
+      prueba:
+        type: boolean
+        default: false           # a trial of the gate: it decides and says, but never pushes, tags nor releases;
 
 permissions:
   contents: write
-  statuses: read
   actions: read
   checks: read
 
@@ -27,24 +31,37 @@ jobs:
         with:
           ref: dev
           fetch-depth: 0
-      - name: the commit is dev's head, its battery passed and the security review said yes
+      - name: the commit is dev's head and every check of its battery passed
         id: ok
         run: |
-          [ "$(git rev-parse origin/dev)" = "$SHA" ] || { echo "no es la cabeza de dev"; echo "go=no" >> "$GITHUB_OUTPUT"; exit 0; }
-          battery=$(gh api "repos/${{ github.repository }}/commits/$SHA/check-runs" --jq '[.check_runs[] | select(.name | endswith("bateria"))][0].conclusion')
-          review=$(gh api "repos/${{ github.repository }}/commits/$SHA/status" --jq '[.statuses[] | select(.context=="seguridad/revision")][0].state')
-          echo "batería: $battery; revisión: $review"
-          if [ "$battery" = "success" ] && [ "$review" = "success" ]; then echo "go=yes" >> "$GITHUB_OUTPUT"; else echo "go=no" >> "$GITHUB_OUTPUT"; fi
+          no() { echo "::error::no pasa a main: $1"; echo "go=no" >> "$GITHUB_OUTPUT"; }
+          if [ "$(git rev-parse origin/dev)" != "$SHA" ]; then no "no es la cabeza de dev"; exit 0; fi
+          for i in $(seq 1 18); do              # a job that has just finished takes some seconds to close its check: up to 3 minutes for all of them
+            checks=$(gh api "repos/${{ github.repository }}/commits/$SHA/check-runs?per_page=100" --paginate --jq '.check_runs[] | select(.name | startswith("bateria")) | "\(.name)=\(.status)/\(.conclusion)"')
+            echo "$checks" | grep -q '=in_progress/\|=queued/\|=waiting/\|=pending/' || break
+            sleep 10
+          done
+          echo "comprobaciones de la batería:"; echo "${checks:-  (ninguna)}"
+          bad=$(echo "$checks" | grep -v '=completed/success$' | grep -v '=completed/skipped$' | grep -v '=completed/neutral$' || true)
+          if [ -z "$checks" ]; then no "el commit no tiene comprobaciones de la batería"
+          elif [ -n "$bad" ]; then no "falla o no ha acabado: $(echo "$bad" | tr '\n' ' ')"
+          else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
       - name: dev to main, fast-forward only
-        if: steps.ok.outputs.go == 'yes'
+        if: steps.ok.outputs.go == 'yes' && !inputs.prueba
         run: |
           git merge-base --is-ancestor origin/main "$SHA"
           git push origin "$SHA:refs/heads/main"
       - name: tag and release
-        if: steps.ok.outputs.go == 'yes'
+        if: steps.ok.outputs.go == 'yes' && !inputs.prueba
         run: |
           tag="v$(date -u +%Y.%m.%d)-${{ github.run_number }}"
           git tag "$tag" "$SHA"
           git push origin "$tag"
           git log --format='- %s' "$(git describe --tags --abbrev=0 "$tag^" 2>/dev/null || git rev-list --max-parents=0 "$SHA")..$tag" | head -60 > notas.md
           gh release create "$tag" --title "$tag" --notes-file notas.md
+      - name: not promoted, so not green
+        if: steps.ok.outputs.go != 'yes'
+        run: exit 1
+      - name: a trial promotes nothing
+        if: steps.ok.outputs.go == 'yes' && inputs.prueba
+        run: echo "en prueba, pasaría a main, pero no se empuja nada"

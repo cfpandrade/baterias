@@ -1,5 +1,4 @@
 """The runner finds every test, the general ones and the repo's own, and every one is compulsory."""
-import os
 import pathlib
 import subprocess
 import sys

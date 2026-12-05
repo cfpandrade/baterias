@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The battery for all my repos: ONE place with the general tests, one file per test in pruebas/<layer>/; every repo runs it
 against its own code, and adds only its own tests, in its own pruebas/ folder with the same shape. Every file found runs; every test is compulsory.
-Deterministic and with no model. The security review is the battery's test at GitHub's side (the commit status «seguridad/revision»).
+Deterministic and with no model.
 
 Usage: python correr.py [--repo PATH] [--ci] [--solo nombre,nombre]
   --repo: the repo under test (by default, the current folder).
@@ -40,8 +40,10 @@ def main() -> int:
         if ONLY and not ONLY & {rel, *rel.split(os.sep)}:          # a test's file, its layer's folder, or «propias»
             continue
         spec = importlib.util.spec_from_file_location(f"bateria_{rel.replace(os.sep, '_')}", path)
-        mod = importlib.util.module_from_spec(spec)
         try:
+            if spec is None or spec.loader is None:
+                raise ImportError(f"no se puede cargar {path}")
+            mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
             r = mod.run()
         except Exception as exc:                      # noqa: BLE001  (a test that breaks is a test that fails)
