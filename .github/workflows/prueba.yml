@@ -1,0 +1,27 @@
+name: prueba
+
+# A trial of the battery from its dev branch, on this repo itself (public, no integration): every test with this branch's version, then the
+# gate in trial mode (it decides and says, it never pushes). It runs on a push to dev only; main is promoted by Carlos.
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: write          # what the gate declares; in trial mode it pushes nothing
+  statuses: read
+  actions: read
+  checks: read
+
+jobs:
+  bateria:
+    uses: ./.github/workflows/bateria.yml
+    with:
+      bateria_ref: dev
+  puerta:
+    if: always()
+    needs: [bateria]
+    uses: ./.github/workflows/puerta.yml
+    with:
+      sha: ${{ github.sha }}
+      prueba: true
