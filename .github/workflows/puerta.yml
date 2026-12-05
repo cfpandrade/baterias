@@ -12,7 +12,8 @@ on:
         required: true
       prueba:
         type: boolean
-        default: false           # a trial of the gate: it decides and says, but never pushes, tags nor releases
+        default: false           # a trial of the gate: it decides and says, but never pushes, tags nor releases;
+                                 # a missing security review is only a warning there, so a green trial means a green battery
 
 permissions:
   contents: write
@@ -48,6 +49,9 @@ jobs:
           echo "revisión de seguridad: ${review:-sin estado}"
           if [ -z "$checks" ]; then no "el commit no tiene comprobaciones de la batería"
           elif [ -n "$bad" ]; then no "falla o no ha acabado: $(echo "$bad" | tr '\n' ' ')"
+          elif [ "$review" != "success" ] && [ "${{ inputs.prueba }}" = "true" ]; then
+            echo "::warning::en prueba: la batería está en verde; en un repo de verdad esperaría la revisión de seguridad (${review:-sin estado})"
+            echo "go=yes" >> "$GITHUB_OUTPUT"
           elif [ "$review" != "success" ]; then no "la revisión de seguridad (seguridad/revision) no está en verde: ${review:-sin estado}"
           else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
       - name: dev to main, fast-forward only
