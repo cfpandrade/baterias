@@ -37,7 +37,11 @@ jobs:
         run: |
           no() { echo "::error::no pasa a main: $1"; echo "go=no" >> "$GITHUB_OUTPUT"; }
           if [ "$(git rev-parse origin/dev)" != "$SHA" ]; then no "no es la cabeza de dev"; exit 0; fi
-          checks=$(gh api "repos/${{ github.repository }}/commits/$SHA/check-runs?per_page=100" --paginate --jq '.check_runs[] | select(.name | startswith("bateria")) | "\(.name)=\(.status)/\(.conclusion)"')
+          for i in $(seq 1 18); do              # a job that has just finished takes some seconds to close its check: up to 3 minutes for all of them
+            checks=$(gh api "repos/${{ github.repository }}/commits/$SHA/check-runs?per_page=100" --paginate --jq '.check_runs[] | select(.name | startswith("bateria")) | "\(.name)=\(.status)/\(.conclusion)"')
+            echo "$checks" | grep -q '=in_progress/\|=queued/\|=waiting/\|=pending/' || break
+            sleep 10
+          done
           echo "comprobaciones de la batería:"; echo "${checks:-  (ninguna)}"
           bad=$(echo "$checks" | grep -v '=completed/success$' | grep -v '=completed/skipped$' | grep -v '=completed/neutral$' || true)
           review=$(gh api "repos/${{ github.repository }}/commits/$SHA/status" --jq '[.statuses[] | select(.context=="seguridad/revision")][0].state')
