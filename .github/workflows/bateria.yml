@@ -55,6 +55,7 @@ jobs:
           l=""
           git ls-files '*.py' | grep -q . && l="python"
           git ls-files '*.js' '*.ts' '*.mjs' '*.html' | grep -q . && l="${l:+$l,}javascript-typescript"
+          git ls-files '*.java' '*.kt' | grep -q . && l="${l:+$l,}java-kotlin"      # Android: build-mode none reads the Java without building it
           echo "list=$l" >> "$GITHUB_OUTPUT"
           echo "lenguajes: ${l:-ninguno}"
       - if: steps.langs.outputs.list != ''
