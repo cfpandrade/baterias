@@ -7,11 +7,15 @@ code and adds only its own tests, in its own `pruebas/` folder with the same sha
 - Run it locally: `python correr.py --repo ../my-repo` (`--solo name,name` for some; `--ci` to fail when a tool is missing).
 - In a repo: copy `ejemplo/.github/workflows/ciclo.yml`. On a push to `dev` the battery runs; with it green, `dev` goes to
   `main` by itself, with a tag and a release.
-- Optional `.bateria.json` in the repo: `{"saltar": ["regex", …], "rastro_desde": "<commit>"}`.
+- Optional `.bateria.json` in the repo: `{"saltar": ["regex", …], "rastro_desde": "<commit>", "cobertura_minima": 80}`.
 
-Layers: `codigo` (syntax, indentation, pyflakes, ruff with `configuracion/ruff.toml`, shellcheck), `ficheros` (YAML, JSON, JavaScript),
-`seguridad` (secrets, no AI trace, Semgrep with the fixed rules of `configuracion/semgrep.yml`, Trivy on the files for high and critical),
-`comportamiento` (the repo's `tests/` with pytest).
+Layers: `codigo` (syntax, indentation, pyflakes, ruff with `configuracion/ruff.toml`, mypy with the repo's settings or
+`configuracion/mypy.ini`, shellcheck), `ficheros` (YAML, JSON, JavaScript, yamllint with `configuracion/yamllint.yml`), `seguridad` (secrets with
+the battery's rules and with gitleaks, no AI trace, pip-audit on `requirements*.txt` and a Home Assistant manifest's requirements, Semgrep with the
+fixed rules of `configuracion/semgrep.yml`, Trivy on the files for high and critical), `comportamiento` (the repo's `tests/` with pytest, measured
+with coverage: under `cobertura_minima`, the repo's or `configuracion/cobertura.json`, it fails; with neither set it only measures).
+
+Every test checks only the files of its kind: a repo with none passes it with 0 checks (no YAML, yamllint passes; no Python, mypy passes).
 
 Besides the tests, `bateria.yml` runs CodeQL when the calling repo is public, and hassfest and the HACS validation when it has
 `custom_components/*/manifest.json`. Each job is a check `bateria / …` of the commit; the gate (`puerta.yml`) needs every one green or skipped,

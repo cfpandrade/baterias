@@ -1,8 +1,8 @@
 name: bateria
 
 # The battery, for any of my repos: it checks out the caller's code and this repo, and runs every test (correr.py --ci): syntax, indentation,
-# pyflakes and ruff, shellcheck, YAML/JSON/JavaScript, secrets and AI trace, Semgrep with this repo's fixed rules, Trivy (fs, high and critical)
-# and the repo's own pytest. Besides: CodeQL when the caller is public, and hassfest + HACS when it has custom_components/*/manifest.json.
+# pyflakes, ruff and mypy, shellcheck, YAML/JSON/JavaScript and yamllint, secrets (own rules and gitleaks) and AI trace, pip-audit on the
+# declared Python dependencies, Semgrep with this repo's fixed rules, Trivy (fs, high and critical) and the repo's own pytest with coverage. Besides: CodeQL when the caller is public, and hassfest + HACS when it has custom_components/*/manifest.json.
 # Every job here is a check «bateria / …» of the commit, and the gate (puerta.yml) needs all of them green or skipped.
 on:
   workflow_call:
@@ -37,6 +37,16 @@ jobs:
         with:
           version: v0.76.2
       - run: pip install -r .bateria/requirements.txt
+      - name: semgrep, in its own environment
+        # semgrep pins dependencies with known vulnerabilities (mcp 1.29.0, wcmatch 8): kept out of requirements.txt, so the battery's own
+        # dependency check stays about what it ships, and out of the environment where the repo's code runs
+        run: pipx install semgrep==1.188.0
+      - name: gitleaks
+        run: |
+          v=8.30.1
+          curl -sSfLO "https://github.com/gitleaks/gitleaks/releases/download/v$v/gitleaks_${v}_linux_x64.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks_${v}_linux_x64.tar.gz" | sha256sum -c -
+          tar xzf "gitleaks_${v}_linux_x64.tar.gz" gitleaks && sudo install gitleaks /usr/local/bin/ && rm -f gitleaks "gitleaks_${v}_linux_x64.tar.gz"
       - run: if [ -f requirements-dev.txt ]; then pip install -r requirements-dev.txt; fi
       - run: if [ -f requirements-types.txt ]; then pip install -r requirements-types.txt; fi      # (for a repo whose own tests check the types)
       - run: shellcheck --version | head -2      # it comes with the runner; if it is ever missing, the shellcheck test fails (--ci)

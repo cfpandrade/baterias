@@ -40,8 +40,10 @@ def main() -> int:
         if ONLY and not ONLY & {rel, *rel.split(os.sep)}:          # a test's file, its layer's folder, or «propias»
             continue
         spec = importlib.util.spec_from_file_location(f"bateria_{rel.replace(os.sep, '_')}", path)
-        mod = importlib.util.module_from_spec(spec)
         try:
+            if spec is None or spec.loader is None:
+                raise ImportError(f"no se puede cargar {path}")
+            mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
             r = mod.run()
         except Exception as exc:                      # noqa: BLE001  (a test that breaks is a test that fails)
