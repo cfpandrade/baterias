@@ -19,5 +19,5 @@ def run() -> tuple[int, list[str]] | None:
     r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], cwd=ROOT, capture_output=True, text=True)
     tail = r.stdout.strip().splitlines()[-1:] or [""]
     m = re.search(r"(\d+) passed", tail[0])
-    failed = [l for l in r.stdout.splitlines() if l.startswith("FAILED")]
+    failed = [line for line in r.stdout.splitlines() if line.startswith("FAILED")]
     return int(m.group(1) if m else 0) + len(failed), failed if r.returncode or failed else []

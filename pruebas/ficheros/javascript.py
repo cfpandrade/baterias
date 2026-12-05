@@ -8,7 +8,7 @@ import subprocess
 
 from _comun import ROOT, files, read  # noqa: F401
 
-_SCRIPT = re.compile(r"<script(?![^>]*\bsrc=)(?![^>]*type=[\"'](?:module|application/(?:ld\+)?json|text/template)[\"'])[^>]*>(.*?)</script>", re.S | re.I)
+_SCRIPT = re.compile(r"<script(?![^>]*\bsrc=)(?![^>]*type=[\"'](?:module|application/(?:ld\+)?json|text/template)[\"'])[^>]*>(.*?)</script[^>]*>", re.S | re.I)
 
 
 def run() -> tuple[int, list[str]] | None:
@@ -27,6 +27,6 @@ def run() -> tuple[int, list[str]] | None:
             r = subprocess.run([node, "--check", t.name], capture_output=True, text=True)
             os.unlink(t.name)
             if r.returncode:
-                msg = next((l for l in r.stderr.splitlines() if "Error" in l), r.stderr.strip()[:160])
+                msg = next((line for line in r.stderr.splitlines() if "Error" in line), r.stderr.strip()[:160])
                 bad.append(f"{f}{f' (script {i + 1})' if not f.endswith('.js') else ''}: {msg}")
     return n, bad

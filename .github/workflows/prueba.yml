@@ -12,6 +12,7 @@ permissions:
   statuses: read
   actions: read
   checks: read
+  security-events: read    # CodeQL reads its own settings (nothing is uploaded)
 
 jobs:
   bateria:
