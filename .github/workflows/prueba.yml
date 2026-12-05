@@ -9,7 +9,6 @@ on:
 
 permissions:
   contents: write          # what the gate declares; in trial mode it pushes nothing
-  statuses: read
   actions: read
   checks: read
   security-events: read    # CodeQL reads its own settings (nothing is uploaded)
