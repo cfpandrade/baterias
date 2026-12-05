@@ -6,8 +6,10 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
 from _comun import ROOT, config
 
@@ -35,10 +37,16 @@ def run() -> tuple[int, list[str]] | None:
         return None
     if not os.path.isdir(os.path.join(ROOT, "tests")):
         return 0, []                                  # a repo with no tests of its own passes on the general ones
-    data = os.path.join(ROOT, ".coverage.bateria")
-    omit = "tests/*,pruebas/*,.bateria/*,*/site-packages/*"
-    r = subprocess.run([sys.executable, "-m", "coverage", "run", f"--data-file={data}", "--source=.", f"--omit={omit}",
-                        "-m", "pytest", "-q", "-p", "no:cacheprovider"], cwd=ROOT, capture_output=True, text=True)
+    tmp = tempfile.mkdtemp(prefix="bateria-cobertura-")
+    data = os.path.join(tmp, "datos")
+    rc = os.path.join(tmp, "coveragerc")
+    with open(rc, "w", encoding="utf-8") as h:            # also the code the tests start in a subprocess (python mi_script.py) counts
+        h.write(f"[run]\nsource = .\nomit = tests/*,pruebas/*,.bateria/*,*/site-packages/*\nparallel = true\npatch = subprocess\n"
+                f"data_file = {data}\n")
+    env = {**os.environ, "COVERAGE_RCFILE": rc}
+    r = subprocess.run([sys.executable, "-m", "coverage", "run", f"--rcfile={rc}", "-m", "pytest", "-q", "-p", "no:cacheprovider"],
+                       cwd=ROOT, capture_output=True, text=True, env=env)
+    subprocess.run([sys.executable, "-m", "coverage", "combine", f"--rcfile={rc}", "-q"], cwd=ROOT, capture_output=True, text=True, env=env)
     tail = r.stdout.strip().splitlines()[-1:] or [""]
     m = re.search(r"(\d+) passed", tail[0])
     failed = [line for line in r.stdout.splitlines() if line.startswith("FAILED")]
@@ -48,7 +56,8 @@ def run() -> tuple[int, list[str]] | None:
     n = int(m.group(1) if m else 0) + len(failed)
     low = minimum()
     if low is not None:
-        t = subprocess.run([sys.executable, "-m", "coverage", "report", f"--data-file={data}", "--format=total"], cwd=ROOT, capture_output=True, text=True)
+        t = subprocess.run([sys.executable, "-m", "coverage", "report", f"--rcfile={rc}", "--format=total"], cwd=ROOT, capture_output=True,
+                           text=True, env=env)
         n += 1
         try:
             total = float(t.stdout.strip())
@@ -56,8 +65,5 @@ def run() -> tuple[int, list[str]] | None:
                 bad.append(f"cobertura {total:.0f} % por debajo del mínimo {low:.0f} %")
         except ValueError:
             bad.append(f"no se ha podido medir la cobertura: {(t.stderr or t.stdout).strip()[:200]}")
-    try:
-        os.remove(data)
-    except OSError:
-        pass
+    shutil.rmtree(tmp, ignore_errors=True)
     return n, bad

@@ -13,7 +13,7 @@ Layers: `codigo` (syntax, indentation, pyflakes, ruff with `configuracion/ruff.t
 `configuracion/mypy.ini`, shellcheck), `ficheros` (YAML, JSON, JavaScript, yamllint with `configuracion/yamllint.yml`), `seguridad` (secrets with
 the battery's rules and with gitleaks, no AI trace, pip-audit on `requirements*.txt` and a Home Assistant manifest's requirements, Semgrep with the
 fixed rules of `configuracion/semgrep.yml`, Trivy on the files for high and critical), `comportamiento` (the repo's `tests/` with pytest, measured
-with coverage: under `cobertura_minima`, the repo's or `configuracion/cobertura.json`, it fails; with neither set it only measures).
+with coverage: under `cobertura_minima`, the repo's or `configuracion/cobertura.json`, it fails; a repo with no `tests/` folder is not measured and passes).
 
 Every test checks only the files of its kind: a repo with none passes it with 0 checks (no YAML, yamllint passes; no Python, mypy passes).
 
