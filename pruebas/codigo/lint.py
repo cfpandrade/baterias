@@ -16,5 +16,5 @@ def run() -> tuple[int, list[str]] | None:
     for f in py:
         out = io.StringIO()
         api.check(read(f), f, rep.Reporter(out, out))
-        bad += [l for l in out.getvalue().splitlines() if "undefined name" in l]
+        bad += [line for line in out.getvalue().splitlines() if "undefined name" in line]
     return len(py), bad

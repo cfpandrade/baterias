@@ -1,0 +1,75 @@
+# The battery's own Semgrep rules, kept here so that it is the same every run (no registry, no network): code that runs what it is given,
+# reads untrusted data unsafely or turns off a protection. A line that is meant can say why with «# nosemgrep: <rule id>».
+rules:
+  - id: python-eval-exec
+    languages: [python]
+    severity: ERROR
+    message: eval/exec de algo que no es un literal ejecuta lo que le llegue
+    patterns:
+      - pattern-either:
+          - pattern: eval($X, ...)
+          - pattern: exec($X, ...)
+      - pattern-not: eval("...", ...)
+      - pattern-not: exec("...", ...)
+  - id: python-pickle-load
+    languages: [python]
+    severity: ERROR
+    message: pickle carga y ejecuta lo que traiga el fichero; con datos de fuera, usa JSON
+    pattern-either:
+      - pattern: pickle.load(...)
+      - pattern: pickle.loads(...)
+  - id: python-yaml-unsafe-load
+    languages: [python]
+    severity: ERROR
+    message: yaml.load sin SafeLoader puede construir objetos de Python; usa yaml.safe_load
+    pattern-either:
+      - pattern: yaml.unsafe_load(...)
+      - patterns:
+          - pattern: yaml.load(...)
+          - pattern-not: yaml.load(..., Loader=yaml.SafeLoader, ...)
+          - pattern-not: yaml.load(..., Loader=yaml.CSafeLoader, ...)
+          - pattern-not: yaml.load(..., Loader=SafeLoader, ...)
+  - id: python-shell-true
+    languages: [python]
+    severity: ERROR
+    message: subprocess con shell=True y una orden que no es un literal permite inyectar órdenes; pasa una lista sin shell
+    patterns:
+      - pattern-either:
+          - pattern: subprocess.$F($CMD, ..., shell=True, ...)
+      - pattern-not: subprocess.$F("...", ..., shell=True, ...)
+  - id: python-os-system
+    languages: [python]
+    severity: ERROR
+    message: os.system/os.popen con algo que no es un literal permite inyectar órdenes; usa subprocess con una lista
+    patterns:
+      - pattern-either:
+          - pattern: os.system($X)
+          - pattern: os.popen($X, ...)
+      - pattern-not: os.system("...")
+      - pattern-not: os.popen("...", ...)
+  - id: python-requests-verify-false
+    languages: [python]
+    severity: ERROR
+    message: requests con verify=False no comprueba el certificado
+    pattern: requests.$F(..., verify=False, ...)
+  - id: python-tempfile-mktemp
+    languages: [python]
+    severity: ERROR
+    message: tempfile.mktemp deja una carrera entre crear el nombre y abrir el fichero; usa mkstemp o NamedTemporaryFile
+    pattern: tempfile.mktemp(...)
+  - id: js-eval
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: eval / new Function ejecutan el texto que les llegue
+    patterns:
+      - pattern-either:
+          - pattern: eval($X)
+          - pattern: new Function(...)
+      - pattern-not: eval("...")
+  - id: js-document-write
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: document.write con contenido variable inyecta HTML sin escapar
+    patterns:
+      - pattern: document.write($X)
+      - pattern-not: document.write("...")

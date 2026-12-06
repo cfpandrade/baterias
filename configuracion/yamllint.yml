@@ -1,0 +1,12 @@
+# The battery's yamllint rules, the same for every repo: what is broken or ambiguous, not style. Home Assistant tags (!secret, !include…) are fine.
+extends: default
+rules:
+  line-length: disable
+  document-start: disable
+  comments: disable
+  comments-indentation: disable
+  truthy:
+    check-keys: false
+  indentation:
+    spaces: consistent
+    indent-sequences: whatever
