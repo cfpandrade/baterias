@@ -100,7 +100,7 @@ jobs:
           if ls custom_components/*/manifest.json >/dev/null 2>&1; then echo "si=1" >> "$GITHUB_OUTPUT"; echo "integración: sí"; else echo "integración: no (se salta)"; fi
       - if: steps.ha.outputs.si == '1'
         uses: home-assistant/actions/hassfest@2026.11.0
-      - if: steps.ha.outputs.si == '1'
+      - if: steps.ha.outputs.si == '1' && !github.event.repository.private      # HACS only validates public repos; a private one gets hassfest only
         uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa      # main of 2026-06-08 (the last tag, 22.5.0, is from 2022)
         with:
           category: integration
